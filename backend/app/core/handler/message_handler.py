@@ -32,14 +32,16 @@ class MessageHandler(BaseHandler):
             return {"success": False, "reason": "Empty message"}
 
         # Check if it's a FAQ request
-        if await self.faq_handler.is_faq(user_message):
+        is_faq_match, _ = await self.faq_handler.is_faq(user_message)
+        if is_faq_match:
             faq_event = BaseEvent(
                 id=event.id,
                 event_type=EventType.FAQ_REQUESTED,
                 platform=event.platform,
-                channel_id=event.raw_data.get("channel_id"),
+                channel_id=event.channel_id or event.raw_data.get("channel_id"),
                 actor_id=event.actor_id,
-                data={"content": user_message},
+                raw_data=event.raw_data,
+                content=user_message,
             )
             return await self.faq_handler.handle(faq_event)
 
