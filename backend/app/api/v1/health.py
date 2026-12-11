@@ -31,12 +31,12 @@ async def health_check(app_instance: "DevRAIApplication" = Depends(get_app_insta
             }
         }
     except Exception as e:
-        logger.error(f"Health check failed: {e}")
+        logger.exception("Health check failed")
         raise HTTPException(
             status_code=503,
             detail={
                 "status": "unhealthy",
-                "error": str(e)
+                "error": "Service health check failed"
             }
         ) from e
 
@@ -53,13 +53,13 @@ async def weaviate_health():
             "status": "ready" if is_ready else "not_ready"
         }
     except Exception as e:
-        logger.error(f"Weaviate health check failed: {e}")
+        logger.exception("Weaviate health check failed")
         raise HTTPException(
             status_code=503,
             detail={
                 "service": "weaviate",
                 "status": "unhealthy",
-                "error": str(e)
+                "error": "Weaviate service unavailable"
             }
         ) from e
 
@@ -75,12 +75,12 @@ async def discord_health(app_instance: "DevRAIApplication" = Depends(get_app_ins
             "status": bot_status
         }
     except Exception as e:
-        logger.error(f"Discord bot health check failed: {e}")
+        logger.exception("Discord bot health check failed")
         raise HTTPException(
             status_code=503,
             detail={
                 "service": "discord_bot",
                 "status": "unhealthy",
-                "error": str(e)
+                "error": "Discord bot health check failed"
             }
         ) from e

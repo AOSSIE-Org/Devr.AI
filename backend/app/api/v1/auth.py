@@ -4,6 +4,7 @@ from app.database.supabase.client import get_supabase_client
 from app.services.auth.verification import find_user_by_session_and_verify, get_verification_session_info
 from app.services.github.user.profiling import profile_user_from_github
 from typing import Optional
+import html
 import logging
 import asyncio
 from typing import TYPE_CHECKING
@@ -105,7 +106,7 @@ async def auth_callback(
 
         # Handle specific error cases
         if "already linked" in str(e):
-            return _error_response(f"Error: {str(e)}")
+            return _error_response("This GitHub account is already linked to another Discord user.")
 
         return _error_response("An unexpected error occurred during verification. Please try again.")
 
@@ -125,6 +126,7 @@ async def get_session_status(session_id: str):
 
 def _success_response(github_username: str) -> str:
     """Generate success HTML response"""
+    safe_github_username = html.escape(str(github_username or ""), quote=True)
     return f"""
     <!DOCTYPE html>
     <html>
@@ -204,7 +206,7 @@ def _success_response(github_username: str) -> str:
                 <h1>Verification Successful!</h1>
                 <div class="github-info">
                     <p><strong>Your Discord account has been successfully linked!</strong></p>
-                    <p>GitHub User: <code>{github_username}</code></p>
+                    <p>GitHub User: <code>{safe_github_username}</code></p>
                 </div>
                 <p>You can now access all features that require GitHub authentication.</p>
                 <button class="close-btn" onclick="window.close()">Close Window</button>
@@ -222,6 +224,7 @@ def _success_response(github_username: str) -> str:
 
 def _error_response(error_message: str) -> str:
     """Generate error HTML response"""
+    safe_error_message = html.escape(str(error_message or ""), quote=True)
     return f"""
     <!DOCTYPE html>
     <html>
@@ -293,7 +296,7 @@ def _error_response(error_message: str) -> str:
                 <div class="error-icon">❌</div>
                 <h1>Verification Failed</h1>
                 <div class="error-message">
-                    <p>{error_message}</p>
+                    <p>{safe_error_message}</p>
                 </div>
                 <p>Please return to Discord and try the <code>/verify_github</code> command again.</p>
                 <button class="close-btn" onclick="window.close()">Close Window</button>
