@@ -1,252 +1,177 @@
-from app.db.weaviate.weaviate_client import get_client
-from datetime import datetime
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import json
+import unittest
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
-from app.model.weaviate.models import (
+
+from tests._helpers import setup_test_environment
+
+setup_test_environment()
+
+from app.database.weaviate.operations import WeaviateUserOperations  # noqa: E402
+from app.models.database.weaviate import (  # noqa: E402
+    WeaviatePullRequest,
+    WeaviateRepository,
     WeaviateUserProfile,
-    WeaviateCodeChunk,
-    WeaviateInteraction
 )
 
 
-def test_weaviate_client():
-    client = get_client()
-    assert client is not None, "Weaviate client should not be None"
-    try:
-        ready = client.is_ready()
-        assert ready, "Weaviate client is not ready"
-    except Exception as e:
-        raise AssertionError(f"Weaviate client connection failed: {e}")
-
-def insert_user_profile():
-    user_profile = WeaviateUserProfile(
-        supabase_user_id=str(uuid4()),
-        profile_summary="Test user profile summary",
-        primary_languages=["Python", "JavaScript"],
-        expertise_areas=["Web Development", "Data Science"],
-        embedding=[0.1] * 384  # Example embedding
-    )
-    client = get_client()
-    try:
-        client.data_object.create(
-            data_object=user_profile.dict(by_alias=True),
-            class_name="weaviate_user_profile"
-        )
-        print("User profile inserted successfully.")
-        return user_profile
-    except Exception as e:
-        print(f"Error inserting user profile: {e}")
-        return None
-
-
-def get_user_profile_by_id(user_id: str):
-    client = get_client()
-    try:
-        questions = client.collections.get("weaviate_user_profile"")
-        response = questions.query.bm25(
-            query=user_id,
-            properties=["supabaseUserId", "profileSummary", "primaryLanguages", "expertiseAreas"]
-        )
-        if response and len(response) > 0:
-            user_profile_data = response[0]
-            return WeaviateUserProfile(**user_profile_data)
-    except Exception as e:
-        print(f"Error retrieving user profile: {e}")
-        return None
-
-def update_user_profile(user_id: str):
-    questions = get_client().collections.get("weaviate_user_profile"")
-    try:
-        user_profile = questions.query.bm25(
-            query=user_id,
-            properties=["supabaseUserId", "profileSummary", "primaryLanguages", "expertiseAreas"]
-        )
-        if user_profile:
-            user_profile[0]["profileSummary"] = "Updated profile summary"
-            questions.update(user_profile[0])
-            print("User profile updated successfully.")
-            return user_profile[0]
-        else:
-            print("User profile not found.")
-            return None
-    except Exception as e:
-        print(f"Error updating user profile: {e}")
-        return None
-
-def delete_user_profile(user_id: str):
-    questions = get_client().collections.get("weaviate_user_profile"")
-    try:
-        deleted = questions.data.delete_by_id(user_id)
-        if deleted:
-            print("User profile deleted successfully.")
-            return True
-        else:
-            print("User profile not found.")
-            return False
-    except Exception as e:
-        print(f"Error deleting user profile: {e}")
-        return False
-
-def test_user_profile():
-    inserted_user = insert_user_profile()
-    assert inserted_user is not None, "User profile insertion failed"
-    get_user_profile_by_id(inserted_user.supabase_user_id)
-    update_user_profile(inserted_user.supabase_user_id)
-    delete_user_profile(inserted_user.supabase_user_id)
-
-
-def insert_code_chunk():
-    client = get_client()
-    code_chunk = WeaviateCodeChunk(
-        supabase_chunk_id=str(uuid4()),
-        code_content="def hello_world():\n    print('Hello, world!')",
-        language="Python",
-        function_names=["hello_world"],
-        embedding=[0.1] * 384  # Example embedding
-    )
-    try:
-        client.data_object.create(
-            data_object=code_chunk.dict(by_alias=True),
-            class_name="weaviate_code_chunk"
-        )
-        print("Code chunk inserted successfully.")
-        return code_chunk
-    except Exception as e:
-        print(f"Error inserting code chunk: {e}")
-        return None
-def get_code_chunk_by_id(code_chunk_id: str):
-    client = get_client()
-    try:
-        code_chunk = client.data_object.get(
-            id=code_chunk_id,
-            class_name="weaviate_code_chunk"
-        )
-        if code_chunk:
-            return WeaviateCodeChunk(**code_chunk)
-    except Exception as e:
-        print(f"Error retrieving code chunk: {e}")
-        return None
-def update_code_chunk(code_chunk_id: str):
-    client = get_client()
-    try:
-        code_chunk = client.data_object.get(
-            id=code_chunk_id,
-            class_name="weaviate_code_chunk"
-        )
-        if code_chunk:
-            code_chunk["codeContent"] = "Updated code content"
-            client.data_object.update(
-                data_object=code_chunk,
-                class_name="weaviate_code_chunk"
+def _sample_profile() -> WeaviateUserProfile:
+    return WeaviateUserProfile(
+        user_id=str(uuid4()),
+        github_username="jane-dev",
+        display_name="Jane Developer",
+        bio="Open source contributor",
+        location="Berlin, Germany",
+        repositories=[
+            WeaviateRepository(
+                name="devr-ai",
+                description="AI DevRel assistant",
+                url="https://github.com/AOSSIE-Org/Devr.AI",
+                languages=["Python", "TypeScript"],
+                stars=120,
+                forks=30,
             )
-            print("Code chunk updated successfully.")
-            return WeaviateCodeChunk(**code_chunk)
-        else:
-            print("Code chunk not found.")
-            return None
-    except Exception as e:
-        print(f"Error updating code chunk: {e}")
-        return None
-def delete_code_chunk(code_chunk_id: str):
-    client = get_client()
-    try:
-        deleted = client.data_object.delete(
-            id=code_chunk_id,
-            class_name="weaviate_code_chunk"
-        )
-        if deleted:
-            print("Code chunk deleted successfully.")
-            return True
-        else:
-            print("Code chunk not found.")
-            return False
-    except Exception as e:
-        print(f"Error deleting code chunk: {e}")
-        return False
-def test_code_chunk():
-    inserted_chunk = insert_code_chunk()
-    assert inserted_chunk is not None, "Code chunk insertion failed"
-    get_code_chunk_by_id(inserted_chunk.supabase_chunk_id)
-    update_code_chunk(inserted_chunk.supabase_chunk_id)
-    delete_code_chunk(inserted_chunk.supabase_chunk_id)
-def insert_interaction():
-    client = get_client()
-    interaction = WeaviateInteraction(
-        supabase_interaction_id=str(uuid4()),
-        conversation_summary="Test interaction summary",
-        platform="Web",
-        topics=["AI", "Machine Learning"],
-        embedding=[0.1] * 384  # Example embedding
-    )
-    try:
-        client.data_object.create(
-            data_object=interaction.dict(by_alias=True),
-            class_name="weaviate_interaction"
-        )
-        print("Interaction inserted successfully.")
-        return interaction
-    except Exception as e:
-        print(f"Error inserting interaction: {e}")
-        return None
-
-def get_interaction_by_id(interaction_id: str):
-    client = get_client()
-    try:
-        interaction = client.data_object.get(
-            id=interaction_id,
-            class_name="weaviate_interaction"
-        )
-        if interaction:
-            return WeaviateInteraction(**interaction)
-    except Exception as e:
-        print(f"Error retrieving interaction: {e}")
-        return None
-def update_interaction(interaction_id: str):
-    client = get_client()
-    try:
-        interaction = client.data_object.get(
-            id=interaction_id,
-            class_name="weaviate_interaction"
-        )
-        if interaction:
-            interaction["conversationSummary"] = "Updated interaction summary"
-            client.data_object.update(
-                data_object=interaction,
-                class_name="weaviate_interaction"
+        ],
+        pull_requests=[
+            WeaviatePullRequest(
+                title="Fix async auth",
+                body="Await Supabase auth call",
+                state="open",
+                repository="AOSSIE-Org/Devr.AI",
+                url="https://github.com/AOSSIE-Org/Devr.AI/pull/1",
             )
-            print("Interaction updated successfully.")
-            return WeaviateInteraction(**interaction)
-        else:
-            print("Interaction not found.")
-            return None
-    except Exception as e:
-        print(f"Error updating interaction: {e}")
-        return None
-def delete_interaction(interaction_id: str):
-    client = get_client()
-    try:
-        deleted = client.data_object.delete(
-            id=interaction_id,
-            class_name="weaviate_interaction"
+        ],
+        languages=["Python", "TypeScript"],
+        topics=["ai", "devrel"],
+        followers_count=50,
+        following_count=10,
+        total_stars_received=120,
+        total_forks=30,
+        profile_text_for_embedding="Jane Developer Python TypeScript AI DevRel",
+        last_updated=datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc),
+    )
+
+
+def _mock_client_context(mock_client):
+    @asynccontextmanager
+    async def _ctx():
+        yield mock_client
+
+    return _ctx
+
+
+class TestWeaviateUserOperations(unittest.IsolatedAsyncioTestCase):
+    """Unit tests for WeaviateUserOperations with mocked Weaviate client."""
+
+    def setUp(self):
+        self.ops = WeaviateUserOperations()
+        self.profile = _sample_profile()
+        self.embedding = [0.1] * 384
+
+    def test_prepare_profile_data_serializes_nested_fields(self):
+        prepared = self.ops._prepare_profile_data(self.profile)
+        self.assertEqual(prepared["github_username"], "jane-dev")
+        self.assertIsInstance(prepared["repositories"], str)
+        self.assertIsInstance(prepared["pull_requests"], str)
+        self.assertEqual(json.loads(prepared["repositories"])[0]["name"], "devr-ai")
+        self.assertEqual(json.loads(prepared["pull_requests"])[0]["title"], "Fix async auth")
+        self.assertTrue(prepared["last_updated"].startswith("2026-01-01T12:00:00"))
+
+    async def test_find_user_by_id_returns_uuid_when_found(self):
+        expected_uuid = str(uuid4())
+        mock_obj = MagicMock(uuid=expected_uuid)
+        mock_collection = MagicMock()
+        mock_collection.query.fetch_objects = AsyncMock(return_value=MagicMock(objects=[mock_obj]))
+        mock_client = MagicMock()
+        mock_client.collections.get.return_value = mock_collection
+
+        with patch("app.database.weaviate.operations.get_weaviate_client", _mock_client_context(mock_client)):
+            found = await self.ops.find_user_by_id(self.profile.user_id)
+
+        self.assertEqual(found, expected_uuid)
+
+    async def test_find_user_by_id_returns_none_when_not_found(self):
+        mock_collection = MagicMock()
+        mock_collection.query.fetch_objects = AsyncMock(return_value=MagicMock(objects=[]))
+        mock_client = MagicMock()
+        mock_client.collections.get.return_value = mock_collection
+
+        with patch("app.database.weaviate.operations.get_weaviate_client", _mock_client_context(mock_client)):
+            found = await self.ops.find_user_by_id(self.profile.user_id)
+
+        self.assertIsNone(found)
+
+    async def test_upsert_user_profile_creates_when_missing(self):
+        with (
+            patch.object(self.ops, "find_user_by_id", AsyncMock(return_value=None)),
+            patch.object(self.ops, "create_user_profile", AsyncMock(return_value=True)) as mock_create,
+            patch.object(self.ops, "update_user_profile", AsyncMock(return_value=True)) as mock_update,
+        ):
+            result = await self.ops.upsert_user_profile(self.profile, self.embedding)
+
+        self.assertTrue(result)
+        mock_create.assert_awaited_once_with(self.profile, self.embedding)
+        mock_update.assert_not_awaited()
+
+    async def test_upsert_user_profile_updates_when_existing(self):
+        existing_uuid = str(uuid4())
+        with (
+            patch.object(self.ops, "find_user_by_id", AsyncMock(return_value=existing_uuid)),
+            patch.object(self.ops, "create_user_profile", AsyncMock(return_value=True)) as mock_create,
+            patch.object(self.ops, "update_user_profile", AsyncMock(return_value=True)) as mock_update,
+        ):
+            result = await self.ops.upsert_user_profile(self.profile, self.embedding)
+
+        self.assertTrue(result)
+        mock_update.assert_awaited_once_with(existing_uuid, self.profile, self.embedding)
+        mock_create.assert_not_awaited()
+
+    async def test_search_similar_contributors_maps_results(self):
+        mock_obj = MagicMock(
+            properties={
+                "user_id": self.profile.user_id,
+                "github_username": "jane-dev",
+                "display_name": "Jane Developer",
+                "bio": "Open source contributor",
+                "languages": ["Python"],
+                "topics": ["ai"],
+                "followers_count": 50,
+                "total_stars_received": 120,
+                "profile_text_for_embedding": "summary text",
+            },
+            metadata=MagicMock(distance=0.25),
         )
-        if deleted:
-            print("Interaction deleted successfully.")
-            return True
-        else:
-            print("Interaction not found.")
-            return False
-    except Exception as e:
-        print(f"Error deleting interaction: {e}")
-        return False
+        mock_collection = MagicMock()
+        mock_collection.query.near_vector = AsyncMock(return_value=MagicMock(objects=[mock_obj]))
+        mock_client = MagicMock()
+        mock_client.collections.get.return_value = mock_collection
 
-def test_interaction():
-    inserted_interaction = insert_interaction()
-    assert inserted_interaction is not None, "Interaction insertion failed"
-    get_interaction_by_id(inserted_interaction.supabase_interaction_id)
-    update_interaction(inserted_interaction.supabase_interaction_id)
-    delete_interaction(inserted_interaction.supabase_interaction_id)
+        with patch("app.database.weaviate.operations.get_weaviate_client", _mock_client_context(mock_client)):
+            results = await self.ops.search_similar_contributors(self.embedding, limit=5)
 
-def all_tests():
-    test_weaviate_client()
-    test_user_profile()
-    test_code_chunk()
-    test_interaction()
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["github_username"], "jane-dev")
+        self.assertAlmostEqual(results[0]["similarity_score"], 0.75)
+
+    async def test_get_contributor_profile_deserializes_json_fields(self):
+        prepared = self.ops._prepare_profile_data(self.profile)
+        mock_collection = MagicMock()
+        mock_collection.query.fetch_objects = AsyncMock(
+            return_value=MagicMock(objects=[MagicMock(properties=prepared)])
+        )
+        mock_client = MagicMock()
+        mock_client.collections.get.return_value = mock_collection
+
+        with patch("app.database.weaviate.operations.get_weaviate_client", _mock_client_context(mock_client)):
+            fetched = await self.ops.get_contributor_profile("jane-dev")
+
+        self.assertIsNotNone(fetched)
+        self.assertEqual(fetched.github_username, "jane-dev")
+        self.assertEqual(len(fetched.repositories), 1)
+        self.assertEqual(fetched.repositories[0].name, "devr-ai")
+
+
+if __name__ == "__main__":
+    unittest.main()
