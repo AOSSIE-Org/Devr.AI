@@ -131,7 +131,11 @@ class WeaviateUserOperations:
                 for obj in response.objects:
                     try:
                         properties = obj.properties
-                        distance = obj.metadata.distance if obj.metadata and obj.metadata.distance else 1.0
+                        distance = (
+                            obj.metadata.distance
+                            if obj.metadata and obj.metadata.distance is not None
+                            else 1.0
+                        )
                         similarity_score = 1.0 - distance
 
                         result = {
@@ -183,7 +187,11 @@ class WeaviateUserOperations:
                 for obj in response.objects:
                     try:
                         properties = obj.properties
-                        score = obj.metadata.score if obj.metadata and obj.metadata.score else 0.0
+                        score = (
+                            obj.metadata.score
+                            if obj.metadata and obj.metadata.score is not None
+                            else 0.0
+                        )
 
                         result = {
                             "user_id": properties.get("user_id"),

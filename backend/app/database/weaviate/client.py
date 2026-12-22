@@ -1,23 +1,19 @@
 import weaviate
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
+from typing import Any, AsyncGenerator
 import logging
 
 logger = logging.getLogger(__name__)
 
-_client = None
-
 
 def get_client():
-    """Get or create the global Weaviate client instance."""
-    global _client
-    if _client is None:
-        _client = weaviate.use_async_with_local()
-    return _client
+    """Create and return a new async Weaviate client instance."""
+    return weaviate.use_async_with_local()
+
 
 @asynccontextmanager
-async def get_weaviate_client() -> AsyncGenerator[weaviate.WeaviateClient, None]:
-    """Async context manager for Weaviate client."""
+async def get_weaviate_client() -> AsyncGenerator[Any, None]:
+    """Async context manager that provides a dedicated Weaviate client per scope."""
     client = get_client()
     try:
         await client.connect()
