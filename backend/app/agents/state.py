@@ -21,6 +21,7 @@ class AgentState(BaseModel):
     session_id: str
     user_id: str
     platform: str  # discord, slack, github
+    memory_thread_id: Optional[str] = None
 
     # Conversation context
     messages: Annotated[List[Dict[str, Any]], add] = Field(default_factory=list)
@@ -73,5 +74,5 @@ class AgentState(BaseModel):
     final_response: Optional[str] = None
 
     model_config = ConfigDict(
-        arbitrary_types_allowed = True
+        arbitrary_types_allowed=True
     )
