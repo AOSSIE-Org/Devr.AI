@@ -165,6 +165,7 @@ async def store_summary_to_database(state: AgentState) -> None:
         # Record to insert/update
         record = {
             "user_id": user_uuid,
+            "memory_thread_id": state.memory_thread_id,
             "platform": state.platform,
             "conversation_summary": state.conversation_summary,
             "key_topics": state.key_topics,
@@ -173,8 +174,11 @@ async def store_summary_to_database(state: AgentState) -> None:
             "session_end_time": isoformat_or_none(datetime.now()),
         }
 
-        # Upsert based on the user_id to ensure one summary per user
-        response = await supabase.table("conversation_context").upsert(record, on_conflict="user_id").execute()
+        # Upsert based on user, platform, and memory thread
+        response = await supabase.table("conversation_context").upsert(
+            record,
+            on_conflict="user_id,platform,memory_thread_id"
+        ).execute()
 
         # Checks
         if response.data and len(response.data) > 0:

@@ -157,18 +157,33 @@ async def store_interaction(
         return False
 
 
-async def get_conversation_context(user_uuid: str) -> Optional[Dict[str, Any]]:
+async def get_conversation_context(
+    user_uuid: str,
+    platform: str,
+    memory_thread_id: str
+) -> dict[str, Any] | None:
     """
     Retrieve conversation context for a user.
 
     Args:
         user_uuid: User's UUID from users table
+        platform: The platform (e.g., "discord", "github")
+        memory_thread_id: The memory thread ID
 
     Returns:
         Dictionary containing conversation context, or None if not found
     """
     try:
-        response = await supabase.table("conversation_context").select("*").eq("user_id", user_uuid).limit(1).execute()
+
+        response = await (
+            supabase.table("conversation_context")
+            .select("*")
+            .eq("user_id", user_uuid)
+            .eq("platform", platform)
+            .eq("memory_thread_id", memory_thread_id)
+            .limit(1)
+            .execute()
+        )
 
         if response.data:
             context = response.data[0]

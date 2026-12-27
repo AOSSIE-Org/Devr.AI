@@ -143,7 +143,9 @@ CREATE TABLE conversation_context (
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT conversation_context_user_id_key UNIQUE (user_id)
+    CONSTRAINT conversation_context_user_platform_thread_key
+        UNIQUE (user_id, platform, memory_thread_id)
+
 );
 
 

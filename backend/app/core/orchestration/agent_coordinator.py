@@ -35,6 +35,7 @@ class AgentCoordinator:
             initial_state = AgentState(
                 session_id=session_id,
                 user_id=message_data.get("user_id", ""),
+                memory_thread_id=memory_thread_id,
                 platform=message_data.get("platform", "discord"),
                 thread_id=message_data.get("thread_id"),
                 channel_id=message_data.get("channel_id"),

@@ -61,9 +61,14 @@ async def gather_context_node(state: AgentState) -> Dict[str, Any]:
     # Only retrieve from database if we don't have conversation context already
     should_fetch_from_db = not state.conversation_summary and not state.key_topics
 
-    if user_uuid and should_fetch_from_db:
+    if user_uuid and should_fetch_from_db and state.memory_thread_id:
         logger.info(f"No existing context in state, fetching from database for user {user_uuid}")
-        prev_context = await get_conversation_context(user_uuid)
+        prev_context = await get_conversation_context(
+            user_uuid,
+            state.platform,
+            state.memory_thread_id
+        )
+
         if prev_context:
             logger.info(f"Retrieved previous conversation context from database")
             context_data["previous_conversation"] = prev_context
