@@ -165,6 +165,7 @@ async def store_summary_to_database(state: AgentState) -> None:
         # Record to insert/update
         record = {
             "user_id": user_uuid,
+            "platform": state.platform,
             "conversation_summary": state.conversation_summary,
             "key_topics": state.key_topics,
             "total_interactions": state.interaction_count,

@@ -142,7 +142,8 @@ CREATE TABLE conversation_context (
     session_end_time TIMESTAMPTZ,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT conversation_context_user_id_key UNIQUE (user_id)
 );
 
 
