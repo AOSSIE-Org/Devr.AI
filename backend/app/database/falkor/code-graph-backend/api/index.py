@@ -128,21 +128,26 @@ def get_neighbors():
         logging.error("Missing project %s", repo)
         return jsonify({"status": f"Missing project {repo}"}), 400
 
-    # Initialize the graph with the provided repository
-    g = Graph(repo)
+    try:
+        # Initialize the graph with the provided repository
+        g = Graph(repo)
 
-    # Fetch the neighbors of the specified node
-    neighbors = g.get_neighbors(node_ids)
+        # Fetch the neighbors of the specified node
+        neighbors = g.get_neighbors(node_ids)
 
-    # Log and return the neighbors
-    logging.info("Successfully retrieved neighbors for node IDs %s in repo '%s'.", node_ids, repo)
+        # Log and return the neighbors
+        logging.info("Successfully retrieved neighbors for node IDs %s in repo '%s'.", node_ids, repo)
 
-    response = {
-        'status': 'success',
-        'neighbors': neighbors
-    }
+        response = {
+            'status': 'success',
+            'neighbors': neighbors
+        }
 
-    return jsonify(response), 200
+        return jsonify(response), 200
+
+    except Exception as e:
+        logging.error("Error retrieving neighbors in repo '%s': %s", repo, e)
+        return jsonify({"status": "Internal server error"}), 500
 
 @app.route('/auto_complete', methods=['POST'])
 @token_required  # Apply token authentication decorator
