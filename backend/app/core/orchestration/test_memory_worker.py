@@ -55,13 +55,13 @@ async def run_memory_worker_test():
         print("_handle_memory_timeout called exactly once")
         print("Message acknowledged successfully")
     finally:
-        if worker.queue:
-            await worker.queue.delete()
+        try:
+            if worker.queue:
+                await worker.queue.delete()
 
-        if worker.dead_letter_queue:
-            await worker.dead_letter_queue.delete()
-
-        await worker.stop()
-
+            if worker.dead_letter_queue:
+                await worker.dead_letter_queue.delete()
+        finally:
+            await worker.stop()
 def test_memory_worker():
     asyncio.run(run_memory_worker_test())

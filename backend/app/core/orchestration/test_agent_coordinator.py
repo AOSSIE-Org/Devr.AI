@@ -140,6 +140,63 @@ async def run_coordinator_latency_test():
         if persistence_task:
             await persistence_task
 
+def test_coordinator_sends_response_when_memory_publish_fails():
+    asyncio.run(
+        _test_coordinator_sends_response_when_memory_publish_fails()
+    )
 
+
+async def _test_coordinator_sends_response_when_memory_publish_fails():
+    # Mock queue manager
+    queue_manager = SimpleNamespace(
+        register_handler=MagicMock(),
+        enqueue=AsyncMock()
+    )
+
+    coordinator = AgentCoordinator(queue_manager)
+
+    # Agent returns a completed response and memory timeout
+    result_state = SimpleNamespace(
+        memory_timeout_reached=True,
+        final_response="Test response"
+    )
+
+    coordinator.devrel_agent.run = AsyncMock(
+        return_value=result_state
+    )
+
+    # Simulate RabbitMQ publishing failure
+    coordinator.memory_worker = SimpleNamespace(
+        publish=AsyncMock(
+            side_effect=RuntimeError("RabbitMQ unavailable")
+        )
+    )
+
+    # Mock platform response delivery
+    coordinator._send_response_to_platform = AsyncMock()
+
+    message_data = {
+        "user_id": "test-user",
+        "memory_thread_id": "test-memory-thread",
+        "platform": "discord",
+        "content": "Test message",
+        "thread_id": "test-thread",
+        "channel_id": "test-channel"
+    }
+
+    # Execute the actual coordinator method
+    await coordinator._handle_devrel_request(message_data)
+
+    # Verify memory publishing was attempted
+    coordinator.memory_worker.publish.assert_awaited_once_with(
+        result_state,
+        "test-memory-thread"
+    )
+
+    # Verify platform response was still sent
+    coordinator._send_response_to_platform.assert_awaited_once_with(
+        message_data,
+        "Test response"
+    )
 def test_coordinator_latency():
     asyncio.run(run_coordinator_latency_test())
