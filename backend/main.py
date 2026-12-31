@@ -14,6 +14,7 @@ from app.core.orchestration.queue_manager import AsyncQueueManager
 from app.database.weaviate.client import get_weaviate_client
 from integrations.discord.bot import DiscordBot
 from discord.ext import commands
+from app.core.orchestration.memory_worker import MemoryPersistenceWorker
 # DevRel commands are now loaded dynamically (commented out below)
 # from integrations.discord.cogs import DevRelCommands
 
@@ -35,6 +36,9 @@ class DevRAIApplication:
         self.queue_manager = AsyncQueueManager()
         self.agent_coordinator = AgentCoordinator(self.queue_manager)
         self.discord_bot = DiscordBot(self.queue_manager)
+        self.memory_worker = MemoryPersistenceWorker()
+        self.agent_coordinator.memory_worker = self.memory_worker
+        self.memory_worker.agent_coordinator = self.agent_coordinator
 
     async def start_background_tasks(self):
         """Starts the Discord bot and queue workers in the background."""
@@ -42,6 +46,9 @@ class DevRAIApplication:
             logger.info("Starting background tasks (Discord Bot & Queue Manager)...")
 
             await self.test_weaviate_connection()
+
+            await self.memory_worker.start()
+            logger.info("Memory persistence worker started.")
 
             await self.queue_manager.start(num_workers=3)
 
@@ -85,7 +92,16 @@ class DevRAIApplication:
             logger.info("Queue manager has been stopped.")
         except Exception as e:
             logger.error(f"Error stopping queue manager: {e}", exc_info=True)
-        logger.info("All background tasks and connections stopped.")
+
+        try:
+            await self.memory_worker.stop()
+            logger.info("Memory persistence worker stopped.")
+        except Exception as e:
+            logger.error(
+                "Error stopping memory persistence worker: %s",
+                e,
+                exc_info=True
+            )
 
 
 # --- FASTAPI LIFESPAN AND APP INITIALIZATION ---

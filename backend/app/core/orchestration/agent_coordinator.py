@@ -51,8 +51,10 @@ class AgentCoordinator:
 
             # Check if thread timeout was reached during processing
             if result_state.memory_timeout_reached:
-                await self._handle_memory_timeout(memory_thread_id, result_state)
-
+                try:
+                    await self.memory_worker.publish(result_state, memory_thread_id)
+                except Exception:
+                    logger.exception("Failed to publish memory persistence job")
             # Send response back to platform
             if result_state.final_response:
                 await self._send_response_to_platform(message_data, result_state.final_response)
