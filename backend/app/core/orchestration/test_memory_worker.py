@@ -1,13 +1,14 @@
 import asyncio
+import uuid
 from unittest.mock import AsyncMock
 from types import SimpleNamespace
 
 from app.core.orchestration.memory_worker import MemoryPersistenceWorker
 from app.core.orchestration.memory_worker import AgentState
 
-
 async def run_memory_worker_test():
-    worker = MemoryPersistenceWorker()
+    test_queue_name = f"test_memory_persistence_{uuid.uuid4().hex}"
+    worker = MemoryPersistenceWorker(queue_name=test_queue_name)
     try:
         await worker.connect()
 
@@ -54,8 +55,13 @@ async def run_memory_worker_test():
         print("_handle_memory_timeout called exactly once")
         print("Message acknowledged successfully")
     finally:
-        await worker.stop()
+        if worker.queue:
+            await worker.queue.delete()
 
+        if worker.dead_letter_queue:
+            await worker.dead_letter_queue.delete()
+
+        await worker.stop()
 
 def test_memory_worker():
     asyncio.run(run_memory_worker_test())

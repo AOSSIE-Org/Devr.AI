@@ -12,12 +12,18 @@ logger = logging.getLogger(__name__)
 
 
 class MemoryPersistenceWorker:
-    def __init__(self):
+    def __init__(self, queue_name: str = "memory_persistence_queue"):
+        self.queue_name = queue_name
         self.connection = None
         self.channel = None
         self.queue = None
         self.dead_letter_queue = None
         self.running = False
+        self.dead_letter_queue_name = (
+            "memory_persistence_dead"
+            if queue_name == "memory_persistence_queue"
+            else f"{queue_name}_dead"
+        )
 
     async def connect(self):
         self.connection = await aio_pika.connect_robust(
@@ -30,19 +36,18 @@ class MemoryPersistenceWorker:
         )
 
         self.dead_letter_queue = await self.channel.declare_queue(
-            "memory_persistence_dead",
+            self.dead_letter_queue_name,
             durable=True
         )
 
         self.queue = await self.channel.declare_queue(
-            "memory_persistence_queue",
+            self.queue_name,
             durable=True,
             arguments={
                 "x-dead-letter-exchange": "",
-                "x-dead-letter-routing-key": "memory_persistence_dead"
+                "x-dead-letter-routing-key": self.dead_letter_queue_name
             }
         )
-
         logger.info("Memory persistence RabbitMQ queues declared")
 
     async def start(self):
@@ -72,7 +77,7 @@ class MemoryPersistenceWorker:
 
         await self.channel.default_exchange.publish(
             message,
-            routing_key="memory_persistence_queue",
+            routing_key=self.queue_name,
             mandatory=True
         )
 
